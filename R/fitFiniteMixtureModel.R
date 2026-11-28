@@ -15,21 +15,19 @@
 #'       \item A \code{\linkS4class{LocusModel}} object (e.g. a previously
 #'             fitted \code{LocusNMF} or \code{FiniteMixtureModel}), from
 #'             which the L matrix is extracted.
-#'       \item A list with an \code{$L} element (e.g. a fastTopics model),
-#'             from which the L matrix is extracted.
+#'       \item A list with an \code{$L} element (e.g. a topic model fit
+#'             externally with \code{fastTopics::fit_topic_model}), from
+#'             which the L matrix is extracted.
 #'       \item \code{"random"}: L is initialized from a uniform Dirichlet
 #'             distribution on the K-simplex, where K is set by
 #'             \code{n_clusters}.
-#'       \item \code{"fastTopics"}: an initial fastTopics model is fit
-#'             and L is extracted from it.
 #'       \item \code{"hclust"} (the default): hierarchical clustering on
 #'             distances of global allele frequencies, controlled by
 #'             \code{hclust_covariance}, is used to obtain initial cluster
 #'             assignments, from which L is derived.
 #'     }
-#' @param n_clusters Number of clusters (K). Used when \code{init="hclust"},
-#'     \code{init="random"}, or \code{init="fastTopics"}
-#'     (default 20). Ignored when \code{init} supplies an L matrix.
+#' @param n_clusters Number of clusters (K). Used when \code{init="hclust"}
+#'     or \code{init="random"} (default 20). Ignored when \code{init} supplies an L matrix.
 #' @param loc_pseudocount Pseudocount per locus (default 1). Corresponds to
 #'     a Dirichlet prior on alleles with shape `1+loc_pseudocount*global_allele_freq`
 #' @param cell_pseudocount Pseudocount for global clone proportions (default 1).
@@ -66,7 +64,6 @@
 #'
 #' @export
 #' @importFrom BiocParallel SerialParam bplapply
-#' @importFrom fastTopics fit_topic_model
 #' @importFrom Matrix colSums Diagonal
 #' @importFrom MatrixExtra t_shallow
 fitFiniteMixtureModel <- function(
@@ -164,22 +161,6 @@ fitFiniteMixtureModel <- function(
         L_init <- .fmm_e_step(Y_t, Fmat_init, pi_init)
 
         .log_msg(1, verbose, "Finished hclust initialization")
-    } else if (is.character(init) && init == "fastTopics") {
-        .log_msg(1, verbose, "Fitting initial fastTopics model")
-        mat <- as(cell_allele_cnt_list, 'CsparseMatrix')
-
-        if (verbose >= 1) {
-            ft_verbose <- "progressbar"
-        } else {
-            ft_verbose <- "none"
-        }
-        ft_model <- fit_topic_model(
-            t(mat), k = n_clusters,
-            init.method = 'topicscore',
-            verbose = ft_verbose
-        )
-        .log_msg(1, verbose, "Finished fitting initial fastTopics model")
-        L_init <- ft_model$L
     } else if (is.character(init) && init == "random") {
         N <- ncol(cell_allele_cnt_list)
         L_init <- .random_simplex_matrix(N, n_clusters)
@@ -190,7 +171,7 @@ fitFiniteMixtureModel <- function(
     } else if (is.list(init) && !is.null(init$L)) {
         L_init <- init$L
     } else {
-        stop("'init' must be \"hclust\", \"fastTopics\", \"random\", a matrix, a LocusModel, or a list with $L")
+        stop("'init' must be \"hclust\", \"random\", a matrix, a LocusModel, or a list with $L")
     }
 
     .log_msg(1, verbose, "Initializing FMM")

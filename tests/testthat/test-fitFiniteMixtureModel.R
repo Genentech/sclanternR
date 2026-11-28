@@ -70,23 +70,10 @@ test_that("fitFiniteMixtureModel: init='hclust' (default) returns correct struct
     }
 })
 
-test_that("fitFiniteMixtureModel: init='fastTopics' returns correct structure", {
-    cnt <- .make_cell_cnt_large()
-    res <- fitFiniteMixtureModel(cnt, n_clusters = 2, init = "fastTopics",
-                                 maxiter = 5)
-
-    expect_s4_class(res, "FiniteMixtureModel")
-    expect_length(mixing_proportions(res), 2L)
-    expect_equal(nrow(loadings(res)), 20L)
-    expect_equal(ncol(loadings(res)), 2L)
-    expect_equal(length(coef(res)), 5L)
-    expect_equal(sum(mixing_proportions(res)), 1, tolerance = 1e-10)
-    expect_equal(rowSums(loadings(res)), rep(1, 20), tolerance = 1e-10,
-                 ignore_attr = TRUE)
-    for (F_l in coef(res)) {
-        expect_equal(colSums(F_l), rep(1, 2), tolerance = 1e-10,
-                     ignore_attr = TRUE)
-    }
+test_that("fitFiniteMixtureModel: unknown init string is rejected", {
+    cnt <- .make_cell_cnt()
+    expect_error(fitFiniteMixtureModel(cnt, n_clusters = 2, init = "fastTopics"),
+                 "'init' must be")
 })
 
 test_that("fitFiniteMixtureModel: init from L matrix only", {

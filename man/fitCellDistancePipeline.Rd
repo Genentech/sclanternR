@@ -58,10 +58,11 @@ position. When provided, LDA batch correction is applied.}
 
 \item{init}{A previously fitted \code{\linkS4class{FiniteMixtureModel}},
 a previous pipeline result (list with class
-\code{"CellDistancePipeline"}), or a fastTopics model (list with
-\code{$F} and \code{$L} matrices). When a FiniteMixtureModel or
+\code{"CellDistancePipeline"}), or a topic model (list with
+\code{$F} and \code{$L} matrices, e.g. fit externally with
+\code{fastTopics::fit_topic_model}). When a FiniteMixtureModel or
 pipeline result is provided, initial FMM fitting is skipped. When a
-fastTopics model is provided, it is used to initialize
+topic model is provided, its \code{$L} matrix is used to initialize
 \code{\link{fitFiniteMixtureModel}}.}
 
 \item{compute_dist}{Logical. If \code{TRUE} (default), compute the full

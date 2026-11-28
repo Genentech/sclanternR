@@ -52,7 +52,7 @@ test_that("fitLocusNMF: missing allele within a locus keeps the locus", {
     }
 })
 
-test_that("fitLocusNMF: init=NULL auto-fits and returns correct structure", {
+test_that("fitLocusNMF: init=NULL auto-fits from an FMM and returns correct structure", {
     cnt <- .make_cell_cnt_large()
     res <- fitLocusNMF(cnt, init = NULL, n_topics = 2, maxiter = 5)
 
@@ -66,6 +66,20 @@ test_that("fitLocusNMF: init=NULL auto-fits and returns correct structure", {
         expect_equal(colSums(F_l), rep(1, 2), tolerance = 1e-10,
                      ignore_attr = TRUE)
     }
+})
+
+test_that("fitLocusNMF: init=NULL forwards fmm_control and matches explicit FMM init", {
+    cnt <- .make_cell_cnt_large()
+    set.seed(1)
+    res_auto <- fitLocusNMF(cnt, init = NULL, n_topics = 2, maxiter = 5,
+                            fmm_control = list(init = "random", maxiter = 3))
+    set.seed(1)
+    fmm <- fitFiniteMixtureModel(cnt, n_clusters = 2, init = "random",
+                                 maxiter = 3)
+    res_explicit <- fitLocusNMF(cnt, init = fmm, maxiter = 5)
+
+    expect_equal(loadings(res_auto), loadings(res_explicit))
+    expect_equal(coef(res_auto), coef(res_explicit))
 })
 
 test_that("fitLocusNMF: locus entirely absent from init is dropped", {

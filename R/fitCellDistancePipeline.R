@@ -44,10 +44,11 @@
 #'     position. When provided, LDA batch correction is applied.
 #' @param init A previously fitted \code{\linkS4class{FiniteMixtureModel}},
 #'     a previous pipeline result (list with class
-#'     \code{"CellDistancePipeline"}), or a fastTopics model (list with
-#'     \code{$F} and \code{$L} matrices). When a FiniteMixtureModel or
+#'     \code{"CellDistancePipeline"}), or a topic model (list with
+#'     \code{$F} and \code{$L} matrices, e.g. fit externally with
+#'     \code{fastTopics::fit_topic_model}). When a FiniteMixtureModel or
 #'     pipeline result is provided, initial FMM fitting is skipped. When a
-#'     fastTopics model is provided, it is used to initialize
+#'     topic model is provided, its \code{$L} matrix is used to initialize
 #'     \code{\link{fitFiniteMixtureModel}}.
 #' @param compute_dist Logical. If \code{TRUE} (default), compute the full
 #'     N x N pairwise distance matrix. Set to \code{FALSE} for large datasets
@@ -181,7 +182,7 @@ fitCellDistancePipeline <- function(
         .log_msg(1, verbose, "Step 1: Using provided FMM")
     } else if (is.list(init) && !is.null(init$F) && !is.null(init$L)) {
         .log_msg(1, verbose,
-                 "Step 1: Fitting FMM with %d clusters (fastTopics init)",
+                 "Step 1: Fitting FMM with %d clusters (topic model init)",
                  n_clusters)
         fmm_args <- modifyList(
             list(cell_allele_cnt_list = cell_allele_counts,
@@ -190,7 +191,7 @@ fitCellDistancePipeline <- function(
         )
         fmm <- do.call(fitFiniteMixtureModel, fmm_args)
     } else {
-        stop("init must be NULL, a FiniteMixtureModel, a CellDistancePipeline result, or a fastTopics model")
+        stop("init must be NULL, a FiniteMixtureModel, a CellDistancePipeline result, or a list with $F and $L")
     }
 
     cell_names <- colnames(fmm)

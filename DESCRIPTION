@@ -20,7 +20,6 @@ Imports:
     data.table,
     dplyr,
     dtplyr,
-    fastTopics,
     forcats,
     ggplot2,
     grid,

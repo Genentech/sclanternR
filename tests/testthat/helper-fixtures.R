@@ -44,7 +44,7 @@ list_cnt <- CellAlleleCounts_from_dataframe(df_counts, min_cells_per_feature = 1
     CellAlleleCounts_from_list(list(chr1_100 = l1, chr2_200 = l2))
 }
 
-# Helper: larger count matrices suitable for passing directly to fit_topic_model
+# Helper: larger count matrices suitable for auto-initialized model fits
 # (5 loci, 20 cells, 2 alleles each -> 10 features x 20 cells).
 .make_cell_cnt_large <- function() {
     set.seed(7)

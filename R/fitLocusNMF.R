@@ -1,13 +1,12 @@
-
 #' Fit a locus-aware NMF model
 #'
-#' Refines a fastTopics model using an EM algorithm that enforces per-locus
-#' simplex constraints: allele frequencies sum to 1 within each locus
-#' (rather than across all features as in the fastTopics bag-of-words model).
+#' Fits an admixture (NMF / topic) model using an EM algorithm that enforces
+#' per-locus simplex constraints: allele frequencies sum to 1 within each
+#' locus (rather than across all features as in a bag-of-words topic model).
 #' Each cell's allele frequencies at a locus are a linear combination of the
 #' topic-specific frequencies, weighted by the cell's topic proportions.
 #'
-#' Initialized from a fastTopics or LocusModel object by taking L
+#' Initialized from a LocusModel or topic model by taking L
 #' (row-normalized) and F renormalized within each locus.
 #'
 #' @param cell_allele_cnt_list A CellAlleleCounts object.
@@ -15,10 +14,11 @@
 #'     \itemize{
 #'       \item A \code{\linkS4class{LocusModel}} object (e.g. a previously
 #'             fitted \code{LocusNMF} or \code{FiniteMixtureModel}).
-#'       \item A fastTopics model (list with \code{$F} and \code{$L} matrices,
-#'             as returned by \code{fit_topic_model}).
-#'       \item \code{NULL} (the default): an initial fastTopics model is fit
-#'             automatically on \code{cell_allele_cnt_list}.
+#'       \item A topic model (list with \code{$F} and \code{$L} matrices,
+#'             e.g. fit externally with \code{fastTopics::fit_topic_model}).
+#'       \item \code{NULL} (the default): an initial
+#'             \code{\link{fitFiniteMixtureModel}} with \code{n_topics}
+#'             clusters is fit automatically on \code{cell_allele_cnt_list}.
 #'     }
 #'     All allele names in \code{cell_allele_cnt_list} must appear in the
 #'     initialization model's feature names.
@@ -34,6 +34,9 @@
 #'     log-likelihood falls below this value (default 1e-4).
 #' @param update_final_L If TRUE, recompute L (cell-topic loadings) after convergence.
 #'     If FALSE, take L from the final EM step.
+#' @param fmm_control Named list of additional arguments passed to
+#'     \code{\link{fitFiniteMixtureModel}} when \code{init=NULL}.
+#'     Ignored when \code{init} is supplied.
 #' @param verbose Verbosity level: 0/FALSE for silent, 1/TRUE for milestones,
 #'     2 for per-iteration log-likelihood, 3 for sub-step timing.
 #'
@@ -41,7 +44,6 @@
 #'
 #' @export
 #' @importFrom BiocParallel SerialParam bplapply
-#' @importFrom fastTopics fit_topic_model
 #' @importFrom MatrixExtra t_shallow
 fitLocusNMF <- function(
     cell_allele_cnt_list,
@@ -52,29 +54,24 @@ fitLocusNMF <- function(
     maxiter = 100,
     tol     = 1e-12,
     update_final_L = FALSE,
+    fmm_control = list(),
     verbose = FALSE
 ) {
     if (is.null(init)) {
-        .log_msg(1, verbose, "Fitting initial fastTopics model")
-        mat      <- as(cell_allele_cnt_list, 'CsparseMatrix')
-        if (verbose >= 1) {
-            ft_verbose <- "progressbar"
-        } else {
-            ft_verbose <- "none"
-        }
-        ft_model <- fit_topic_model(
-            t(mat), k = n_topics,
-            init.method = 'topicscore', numiter.main = 3, numiter.refine = 0,
-            verbose = ft_verbose
+        .log_msg(1, verbose, "Fitting initial FiniteMixtureModel")
+        fmm_args <- modifyList(
+            list(cell_allele_cnt_list = cell_allele_cnt_list,
+                 n_clusters = n_topics, verbose = verbose),
+            fmm_control
         )
-        .log_msg(1, verbose, "Finished fitting initial fastTopics model")
-    } else {
-        ft_model <- .as_ft_init(init)
-        .log_msg(1, verbose, "Sanitizing features")
-        drop_result <- .drop_loci_absent_from_ft(cell_allele_cnt_list, ft_model)
-        cell_allele_cnt_list <- drop_result$cac
-        .log_msg(1, verbose, "Finished sanitizing features")
+        init <- do.call(fitFiniteMixtureModel, fmm_args)
+        .log_msg(1, verbose, "Finished fitting initial FiniteMixtureModel")
     }
+
+    init_model <- .as_nmf_init(init)
+    .log_msg(1, verbose, "Sanitizing features")
+    cell_allele_cnt_list <- .drop_loci_absent_from_init(cell_allele_cnt_list, init_model)
+    .log_msg(1, verbose, "Finished sanitizing features")
 
     .log_msg(1, verbose, "Initializing model")
     Y_t <- t(as(cell_allele_cnt_list, 'CsparseMatrix'))
@@ -84,7 +81,7 @@ fitLocusNMF <- function(
     feature_pseudocount_denom <- t(locus_1hot) %*% (locus_1hot %*% feature_pseudocount)
     feature_pseudocount <- loc_pseudocount * feature_pseudocount / feature_pseudocount_denom
 
-    nmf_init <- .init_structure_from_fasttopics(ft_model, cell_allele_cnt_list)
+    nmf_init <- .init_nmf_structure(init_model, cell_allele_cnt_list)
     L    <- nmf_init$L
     Fmat <- nmf_init$Fmat
 
@@ -164,7 +161,7 @@ fitLocusNMF <- function(
     model
 }
 
-.as_ft_init <- function(init) {
+.as_nmf_init <- function(init) {
     if (is(init, "LocusModel")) {
         F_mat <- init@Fmat
         rownames(F_mat) <- as.character(init@locus_map$feature_name)
@@ -175,29 +172,31 @@ fitLocusNMF <- function(
     }
 }
 
-.init_structure_from_fasttopics <- function(ft_model, cell_allele_cnt_list) {
-    L <- ft_model$L
+.init_nmf_structure <- function(init_model, cell_allele_cnt_list) {
+    # Floor L away from 0 (e.g. near-hard FMM posteriors), since the
+    # log-likelihood includes log(L) terms.
+    L <- pmax(init_model$L, .Machine$double.eps)
     L <- sweep(L, 1, rowSums(L), '/')
 
-    Fmat <- .init_Fmat_from_fasttopics(ft_model, cell_allele_cnt_list, as_list=FALSE)
+    Fmat <- .init_nmf_Fmat(init_model, cell_allele_cnt_list, as_list=FALSE)
 
     list(L=L, Fmat=Fmat)
 }
 
-# Build per-locus F matrix from ft_model$F in one vectorized pass.
-# Returns F_features x K matrix (same orientation as fastTopics F).
-.init_Fmat_from_fasttopics <- function(ft_model, cell_allele_cnt_list, as_list=TRUE) {
-    K           <- ncol(ft_model$F)
-    topic_names <- colnames(ft_model$F)
+# Build per-locus F matrix from init_model$F in one vectorized pass.
+# Returns F_features x K matrix (same orientation as init_model$F).
+.init_nmf_Fmat <- function(init_model, cell_allele_cnt_list, as_list=TRUE) {
+    K           <- ncol(init_model$F)
+    topic_names <- colnames(init_model$F)
     feature_names <- as.character(cell_allele_cnt_list@locus_map$feature_name)
     n_features <- length(feature_names)
 
-    ft_idx   <- match(feature_names, rownames(ft_model$F))
-    has_match <- !is.na(ft_idx)
+    init_idx   <- match(feature_names, rownames(init_model$F))
+    has_match <- !is.na(init_idx)
 
     Fmat <- matrix(.Machine$double.eps, nrow = n_features, ncol = K,
                    dimnames = list(feature_names, topic_names))
-    Fmat[has_match, ] <- ft_model$F[ft_idx[has_match], , drop = FALSE]
+    Fmat[has_match, ] <- init_model$F[init_idx[has_match], , drop = FALSE]
 
     locus_idx <- cell_allele_cnt_list@locus_index
     locus_1hot <- cell_allele_cnt_list@locus_1hot
@@ -214,12 +213,12 @@ fitLocusNMF <- function(
     }
 }
 
-# Vectorized check: drop loci where no feature appears in ft_model$F.
-.drop_loci_absent_from_ft <- function(cell_allele_cnt_list, ft_model) {
-    feature_in_ft <- as.character(cell_allele_cnt_list@locus_map$feature_name) %in%
-                     rownames(ft_model$F)
+# Vectorized check: drop loci where no feature appears in init_model$F.
+.drop_loci_absent_from_init <- function(cell_allele_cnt_list, init_model) {
+    feature_in_init <- as.character(cell_allele_cnt_list@locus_map$feature_name) %in%
+                     rownames(init_model$F)
     loci_with_feature <- unique(
-        as.character(cell_allele_cnt_list@locus_map$locus[feature_in_ft]))
+        as.character(cell_allele_cnt_list@locus_map$locus[feature_in_init]))
     all_loci <- names(cell_allele_cnt_list)
     in_model <- all_loci %in% loci_with_feature
 
@@ -231,5 +230,5 @@ fitLocusNMF <- function(
         cell_allele_cnt_list <- cell_allele_cnt_list[all_loci[in_model]]
     }
 
-    list(cac = cell_allele_cnt_list)
+    cell_allele_cnt_list
 }

@@ -13,6 +13,7 @@ fitLocusNMF(
   maxiter = 100,
   tol = 1e-12,
   update_final_L = FALSE,
+  fmm_control = list(),
   verbose = FALSE
 )
 }
@@ -23,10 +24,11 @@ fitLocusNMF(
 \itemize{
 \item A \code{\linkS4class{LocusModel}} object (e.g. a previously
 fitted \code{LocusNMF} or \code{FiniteMixtureModel}).
-\item A fastTopics model (list with \code{$F} and \code{$L} matrices,
-as returned by \code{fit_topic_model}).
-\item \code{NULL} (the default): an initial fastTopics model is fit
-automatically on \code{cell_allele_cnt_list}.
+\item A topic model (list with \code{$F} and \code{$L} matrices,
+e.g. fit externally with \code{fastTopics::fit_topic_model}).
+\item \code{NULL} (the default): an initial
+\code{\link{fitFiniteMixtureModel}} with \code{n_topics}
+clusters is fit automatically on \code{cell_allele_cnt_list}.
 }
 All allele names in \code{cell_allele_cnt_list} must appear in the
 initialization model's feature names.}
@@ -49,6 +51,10 @@ log-likelihood falls below this value (default 1e-4).}
 \item{update_final_L}{If TRUE, recompute L (cell-topic loadings) after convergence.
 If FALSE, take L from the final EM step.}
 
+\item{fmm_control}{Named list of additional arguments passed to
+\code{\link{fitFiniteMixtureModel}} when \code{init=NULL}.
+Ignored when \code{init} is supplied.}
+
 \item{verbose}{Verbosity level: 0/FALSE for silent, 1/TRUE for milestones,
 2 for per-iteration log-likelihood, 3 for sub-step timing.}
 }
@@ -56,13 +62,13 @@ If FALSE, take L from the final EM step.}
 A \code{\linkS4class{LocusNMF}} object.
 }
 \description{
-Refines a fastTopics model using an EM algorithm that enforces per-locus
-simplex constraints: allele frequencies sum to 1 within each locus
-(rather than across all features as in the fastTopics bag-of-words model).
+Fits an admixture (NMF / topic) model using an EM algorithm that enforces
+per-locus simplex constraints: allele frequencies sum to 1 within each
+locus (rather than across all features as in a bag-of-words topic model).
 Each cell's allele frequencies at a locus are a linear combination of the
 topic-specific frequencies, weighted by the cell's topic proportions.
 }
 \details{
-Initialized from a fastTopics or LocusModel object by taking L
+Initialized from a LocusModel or topic model by taking L
 (row-normalized) and F renormalized within each locus.
 }

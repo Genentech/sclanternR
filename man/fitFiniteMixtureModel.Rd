@@ -22,9 +22,8 @@ fitFiniteMixtureModel(
 \arguments{
 \item{cell_allele_cnt_list}{A CellAlleleCounts object.}
 
-\item{n_clusters}{Number of clusters (K). Used when \code{init="hclust"},
-\code{init="random"}, or \code{init="fastTopics"}
-(default 20). Ignored when \code{init} supplies an L matrix.}
+\item{n_clusters}{Number of clusters (K). Used when \code{init="hclust"}
+or \code{init="random"} (default 20). Ignored when \code{init} supplies an L matrix.}
 
 \item{init}{Initialization for the L matrix. Can be one of:
 \itemize{
@@ -32,13 +31,12 @@ fitFiniteMixtureModel(
 \item A \code{\linkS4class{LocusModel}} object (e.g. a previously
 fitted \code{LocusNMF} or \code{FiniteMixtureModel}), from
 which the L matrix is extracted.
-\item A list with an \code{$L} element (e.g. a fastTopics model),
-from which the L matrix is extracted.
+\item A list with an \code{$L} element (e.g. a topic model fit
+externally with \code{fastTopics::fit_topic_model}), from
+which the L matrix is extracted.
 \item \code{"random"}: L is initialized from a uniform Dirichlet
 distribution on the K-simplex, where K is set by
 \code{n_clusters}.
-\item \code{"fastTopics"}: an initial fastTopics model is fit
-and L is extracted from it.
 \item \code{"hclust"} (the default): hierarchical clustering on
 distances of global allele frequencies, controlled by
 \code{hclust_covariance}, is used to obtain initial cluster
