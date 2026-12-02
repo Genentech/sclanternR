@@ -75,17 +75,6 @@ the `CellAlleleCounts` can be created by calling
 `CellAlleleCounts_from_dataframe()` on the long table of counts
 produced by that pipeline.
 
-# Filter loci
-
-We remove A>G and T>C mutations due to RNA editing. Since the data
-didn't have annotated REF or ALT alleles, we use the major allele as
-the reference.
-
-```{r}
-cac <- collapse_rna_editing(cac, reference="major")
-cac
-```
-
 # Data slicing
 
 Loci can be sliced along rows and cells can be sliced along columns:
@@ -113,7 +102,7 @@ The sclanternR procedure involves several steps, consisting of an initial cluste
 ```{r}
 fit <- fitCellDistancePipeline(
     cac,
-    n_loci = 30, # default
+    n_loci = 50, # default
     verbose = 1
 )
 ```

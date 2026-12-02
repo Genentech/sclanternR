@@ -7,7 +7,7 @@
 fitCellDistancePipeline(
   cell_allele_counts,
   n_clusters = 20,
-  n_loci = 30,
+  n_loci = 50,
   keep_loci = NULL,
   pseudocount = 1,
   n_pcs = NULL,
